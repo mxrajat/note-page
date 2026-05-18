@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Insta Page Automation Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .tab-active {
+            border-bottom: 2px solid #3b82f6;
+            color: #3b82f6;
+            font-weight: bold;
+        }
+        .page-content {
+            display: none;
+        }
+        .page-content.active {
+            display: block;
+        }
+        /* Custom scrollbar for textarea */
+        textarea::-webkit-scrollbar {
+            width: 8px;
+        }
+        textarea::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        textarea::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 h-screen flex flex-col">
+
+    <nav class="bg-white shadow-md py-4 px-6 flex justify-between items-center sticky top-0 z-10">
+        <div class="flex items-center gap-3">
+            <i class="fa-brands fa-instagram text-3xl text-pink-500"></i>
+            <h1 class="text-xl font-bold text-gray-800 tracking-wide">Automation Tracker</h1>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="exportData()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg text-sm transition shadow-sm flex items-center gap-2">
+                <i class="fa-solid fa-download"></i> Export Data
+            </button>
+            <button onclick="importDataClick()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg text-sm transition shadow-sm flex items-center gap-2">
+                <i class="fa-solid fa-upload"></i> Import Data
+            </button>
+            <input type="file" id="importFile" accept=".json" class="hidden" onchange="importData(event)">
+        </div>
+    </nav>
+
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- Sidebar for Page Tabs -->
+        <aside class="w-64 bg-white border-r border-gray-200 overflow-y-auto flex flex-col">
+            <div class="p-4 border-b border-gray-100">
+                <h2 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Your Pages</h2>
+                <div id="tabsContainer" class="flex flex-col gap-2">
+                    <!-- Tabs will be generated here -->
+                </div>
+            </div>
+            
+            <div class="p-4 mt-auto border-t border-gray-100">
+                <button onclick="addNewPage()" id="addPageBtn" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-2 px-4 rounded-lg flex items-center justify-center gap-2 transition border border-gray-300 border-dashed">
+                    <i class="fa-solid fa-plus text-sm"></i> Add New Page
+                </button>
+                <p class="text-xs text-gray-400 mt-2 text-center" id="pageLimitMsg">Max 5 pages allowed</p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 bg-gray-50 p-6 overflow-y-auto relative">
+            <div id="contentContainer" class="max-w-4xl mx-auto">
+                <!-- Page contents will be generated here -->
+                <div id="emptyState" class="flex flex-col items-center justify-center h-full mt-20 text-gray-400">
+                    <i class="fa-solid fa-clipboard-list text-6xl mb-4 text-gray-300"></i>
+                    <h3 class="text-xl font-medium text-gray-600">No page selected</h3>
+                    <p class="mt-2 text-sm">Select a page from the sidebar or create a new one.</p>
+                </div>
+            </div>
+            
+            <!-- Notification Toast -->
+            <div id="toast" class="fixed bottom-5 right-5 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-3">
+                <i class="fa-solid fa-check-circle text-green-400"></i>
+                <span id="toastMessage">Saved successfully</span>
+            </div>
+        </main>
+    </div>
+
+    <!-- Rename Modal -->
+    <div id="renameModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl p-6 w-96 transform scale-95 transition-transform duration-200" id="renameModalContent">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-gray-800">Rename Page</h3>
+                <button onclick="closeRenameModal()" class="text-gray-400 hover:text-gray-600 transition">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <input type="text" id="renameInput" class="w-full border border-gray-300 rounded-lg p-3 mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent" placeholder="Enter new page name">
+            <div class="flex justify-end gap-2">
+                <button onclick="closeRenameModal()" class="px-4 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition">Cancel</button>
+                <button onclick="saveRename()" class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition shadow-sm">Save Name</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl p-6 w-96">
+            <div class="flex items-center gap-3 mb-4 text-red-500">
+                <i class="fa-solid fa-triangle-exclamation text-2xl"></i>
+                <h3 class="text-lg font-bold text-gray-800">Delete Page?</h3>
+            </div>
+            <p class="text-gray-600 mb-6">Are you sure you want to delete this page? This action cannot be undone and all topics and scripts will be lost.</p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeDeleteModal()" class="px-4 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition">Cancel</button>
+                <button onclick="confirmDelete()" class="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg transition shadow-sm">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const MAX_PAGES = 5;
+        let currentPageIdToRename = null;
+        let currentPageIdToDelete = null;
+        let activePageId = null;
+        
+        // Data structure
+        let pagesData = [];
+
+        // Initialize application
+        function init() {
+            loadData();
+            
+            // If no data exists, create default pages
+            if (pagesData.length === 0) {
+                for(let i=1; i<=3; i++) {
+                    createPageObject(`Page ${i}`);
+                }
+                saveData();
+            }
+            
+            renderUI();
+            
+            // Set first page active if exists
+            if (pagesData.length > 0) {
+                switchTab(pagesData[0].id);
+            }
+            
+            updateAddButtonState();
+        }
+
+        // Local Storage handling
+        function loadData() {
+            const storedData = localStorage.getItem('instaTrackerData');
+            if (storedData) {
+                try {
+                    pagesData = JSON.parse(storedData);
+                } catch (e) {
+                    console.error("Error parsing stored data", e);
+                    pagesData = [];
+                }
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('instaTrackerData', JSON.stringify(pagesData));
+        }
+
+        function createPageObject(name) {
+            const newPage = {
+                id: 'page_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                name: name,
+                topic: '',
+                script: '',
+                lastUpdated: new Date().toISOString()
+            };
+            pagesData.push(newPage);
+            return newPage;
+        }
+
+        function renderUI() {
+            const tabsContainer = document.getElementById('tabsContainer');
+            const contentContainer = document.getElementById('contentContainer');
+            
+            tabsContainer.innerHTML = '';
+            
+            // Clear content except empty state
+            Array.from(contentContainer.children).forEach(child => {
+                if(child.id !== 'emptyState') {
+                    child.remove();
+                }
+            });
+
+            if (pagesData.length === 0) {
+                document.getElementById('emptyState').style.display = 'flex';
+                return;
+            }
+
+            pagesData.forEach((page, index) => {
+                // Render Tab
+                const tab = document.createElement('div');
+                tab.className = `group flex items-center justify-between p-3 rounded-lg cursor-pointer transition-colors border border-transparent hover:bg-blue-50 ${activePageId === page.id ? 'bg-blue-50 border-blue-200 text-blue-700 font-medium shadow-sm' : 'text-gray-600'}`;
+                tab.id = `tab-${page.id}`;
+                tab.onclick = (e) => {
+                    // Prevent switching if clicking action buttons
+                    if(!e.target.closest('button')) {
+                        switchTab(page.id);
+                    }
+                };
+
+                tab.innerHTML = `
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <div class="w-2 h-2 rounded-full ${activePageId === page.id ? 'bg-blue-500' : 'bg-gray-300 group-hover:bg-blue-300'} transition-colors"></div>
+                        <span class="truncate" title="${page.name}">${page.name}</span>
+                    </div>
+                    <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button onclick="openRenameModal('${page.id}')" class="p-1.5 text-gray-400 hover:text-blue-600 rounded hover:bg-blue-100 transition" title="Rename">
+                            <i class="fa-solid fa-pen text-xs"></i>
+                        </button>
+                        <button onclick="openDeleteModal('${page.id}')" class="p-1.5 text-gray-400 hover:text-red-600 rounded hover:bg-red-100 transition" title="Delete">
+                            <i class="fa-solid fa-trash text-xs"></i>
+                        </button>
+                    </div>
+                `;
+                tabsContainer.appendChild(tab);
+
+                // Render Content Area
+                const content = document.createElement('div');
+                content.className = `page-content bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden ${activePageId === page.id ? 'active' : ''}`;
+                content.id = `content-${page.id}`;
+                
+                const lastUpdatedDate = new Date(page.lastUpdated).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+
+                content.innerHTML = `
+                    <div class="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white flex justify-between items-end">
+                        <div>
+                            <h2 class="text-2xl font-bold tracking-tight mb-1" id="title-${page.id}">${page.name}</h2>
+                            <p class="text-blue-100 text-sm opacity-80">Plan your next viral content</p>
+                        </div>
+                        <div class="text-xs text-blue-200">
+                            Last auto-saved: <span id="time-${page.id}">${lastUpdatedDate}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="p-6 space-y-6">
+                        <!-- Topic Section -->
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2 flex items-center gap-2">
+                                <i class="fa-solid fa-lightbulb text-yellow-500"></i>
+                                Today's Topic / Idea
+                            </label>
+                            <input type="text" 
+                                id="topic-${page.id}" 
+                                value="${escapeHTML(page.topic)}" 
+                                oninput="handleInput('${page.id}', 'topic', this.value)"
+                                placeholder="E.g., 5 AI Tools for Video Editing..." 
+                                class="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-800 shadow-sm transition">
+                        </div>
+
+                        <!-- Script Section -->
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="block text-sm font-semibold text-gray-700 flex items-center gap-2">
+                                    <i class="fa-solid fa-scroll text-blue-500"></i>
+                                    Video Script / Hook
+                                </label>
+                                <button onclick="copyScript('${page.id}')" class="text-xs text-gray-500 hover:text-blue-600 flex items-center gap-1 transition p-1 rounded hover:bg-gray-100">
+                                    <i class="fa-regular fa-copy"></i> Copy Text
+                                </button>
+                            </div>
+                            <textarea 
+                                id="script-${page.id}" 
+                                oninput="handleInput('${page.id}', 'script', this.value)"
+                                placeholder="Start with a strong hook...\n[0:00] Hook: Stop scrolling!...\n[0:05] Value: Here is how you can...\n[0:30] CTA: Save this reel for later!" 
+                                class="w-full border border-gray-300 rounded-lg p-4 h-64 resize-y focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-800 shadow-sm transition leading-relaxed font-sans"></textarea>
+                        </div>
+                        
+                        <div class="flex justify-end pt-2">
+                            <button onclick="manualSave()" class="bg-gray-800 hover:bg-gray-900 text-white px-6 py-2 rounded-lg text-sm font-medium transition shadow flex items-center gap-2">
+                                <i class="fa-solid fa-cloud-arrow-up"></i> Save Progress
+                            </button>
+                        </div>
+                    </div>
+                `;
+                contentContainer.appendChild(content);
+                
+                // Set textarea value carefully to avoid HTML injection issues
+                document.getElementById(`script-${page.id}`).value = page.script;
+            });
+            
+            updateEmptyState();
+        }
+
+        function switchTab(pageId) {
+            if (!pageId) return;
+            
+            activePageId = pageId;
+            
+            // Update Sidebar Tabs
+            document.querySelectorAll('#tabsContainer > div').forEach(tab => {
+                if (tab.id === `tab-${pageId}`) {
+                    tab.className = 'group flex items-center justify-between p-3 rounded-lg cursor-pointer transition-colors border border-blue-200 bg-blue-50 text-blue-700 font-medium shadow-sm';
+                    tab.querySelector('div:first-child div').className = 'w-2 h-2 rounded-full bg-blue-500 transition-colors';
+                } else {
+                    tab.className = 'group flex items-center justify-between p-3 rounded-lg cursor-pointer transition-colors border border-transparent text-gray-600 hover:bg-blue-50';
+                    tab.querySelector('div:first-child div').className = 'w-2 h-2 rounded-full bg-gray-300 group-hover:bg-blue-300 transition-colors';
+                }
+            });
+
+            // Update Content Areas
+            document.querySelectorAll('.page-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            
+            const activeContent = document.getElementById(`content-${pageId}`);
+            if(activeContent) {
+                activeContent.classList.add('active');
+            }
+            
+            updateEmptyState();
+        }
+
+        function updateEmptyState() {
+            const emptyState = document.getElementById('emptyState');
+            if(pagesData.length === 0) {
+                emptyState.style.display = 'flex';
+                document.querySelectorAll('.page-content').forEach(el => el.classList.remove('active'));
+            } else {
+                emptyState.style.display = 'none';
+            }
+        }
+
+        function addNewPage() {
+            if (pagesData.length >= MAX_PAGES) {
+                showToast("Maximum 5 pages allowed.", "error");
+                return;
+            }
+
+            const newPageNumber = pagesData.length + 1;
+            const newPage = createPageObject(`New Page ${newPageNumber}`);
+            
+            saveData();
+            renderUI();
+            switchTab(newPage.id);
+            
+            updateAddButtonState();
+            showToast("New page added successfully.");
+            
+            // Auto open rename modal for the new page
+            setTimeout(() => {
+                openRenameModal(newPage.id);
+            }, 300);
+        }
+
+        function updateAddButtonState() {
+            const btn = document.getElementById('addPageBtn');
+            const msg = document.getElementById('pageLimitMsg');
+            
+            if (pagesData.length >= MAX_PAGES) {
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+                btn.classList.remove('hover:bg-gray-200');
+                msg.classList.add('text-red-400');
+                msg.textContent = "Maximum limit of 5 pages reached.";
+            } else {
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                btn.classList.add('hover:bg-gray-200');
+                msg.classList.remove('text-red-400');
+                msg.textContent = `You can add ${MAX_PAGES - pagesData.length} more page(s).`;
+            }
+        }
+
+        let autoSaveTimeout;
+
+        function handleInput(pageId, field, value) {
+            // Find the page in data array
+            const pageIndex = pagesData.findIndex(p => p.id === pageId);
+            if (pageIndex !== -1) {
+                pagesData[pageIndex][field] = value;
+                pagesData[pageIndex].lastUpdated = new Date().toISOString();
+                
+                // Update UI time immediately
+                const timeEl = document.getElementById(`time-${pageId}`);
+                if(timeEl) {
+                    timeEl.textContent = new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) + ' (saving...)';
+                }
+
+                // Debounce auto-save
+                clearTimeout(autoSaveTimeout);
+                autoSaveTimeout = setTimeout(() => {
+                    saveData();
+                    if(timeEl) {
+                        timeEl.textContent = new Date(pagesData[pageIndex].lastUpdated).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+                    }
+                    // Optional subtle save indicator could go here
+                }, 1000); // Auto save 1 second after typing stops
+            }
+        }
+
+        function manualSave() {
+            clearTimeout(autoSaveTimeout);
+            saveData();
+            
+            // Update timestamps visually
+            pagesData.forEach(page => {
+                const timeEl = document.getElementById(`time-${page.id}`);
+                if(timeEl) {
+                    timeEl.textContent = new Date(page.lastUpdated).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+                }
+            });
+            
+            showToast("Progress saved successfully!");
+        }
+
+        function openRenameModal(pageId) {
+            currentPageIdToRename = pageId;
+            const page = pagesData.find(p => p.id === pageId);
+            const input = document.getElementById('renameInput');
+            input.value = page.name;
+            
+            const modal = document.getElementById('renameModal');
+            const content = document.getElementById('renameModalContent');
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            // Small delay to allow display:flex to apply before animating transform
+            setTimeout(() => {
+                content.classList.remove('scale-95');
+                content.classList.add('scale-100');
+                input.focus();
+                input.select();
+            }, 10);
+            
+            // Allow enter key to save
+            input.onkeyup = function(e) {
+                if(e.key === 'Enter') saveRename();
+            }
+        }
+
+        function closeRenameModal() {
+            const modal = document.getElementById('renameModal');
+            const content = document.getElementById('renameModalContent');
+            
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                currentPageIdToRename = null;
+            }, 200);
+        }
+
+        function saveRename() {
+            const newName = document.getElementById('renameInput').value.trim();
+            if (!newName) {
+                showToast("Page name cannot be empty", "error");
+                return;
+            }
+
+            if (currentPageIdToRename) {
+                const pageIndex = pagesData.findIndex(p => p.id === currentPageIdToRename);
+                if (pageIndex !== -1) {
+                    pagesData[pageIndex].name = newName;
+                    saveData();
+                    renderUI(); // Re-render to update tab names and header
+                    switchTab(activePageId); // Maintain active tab
+                    showToast("Page renamed successfully");
+                }
+            }
+            closeRenameModal();
+        }
+
+        function openDeleteModal(pageId) {
+            currentPageIdToDelete = pageId;
+            document.getElementById('deleteModal').classList.remove('hidden');
+            document.getElementById('deleteModal').classList.add('flex');
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').classList.add('hidden');
+            document.getElementById('deleteModal').classList.remove('flex');
+            currentPageIdToDelete = null;
+        }
+
+        function confirmDelete() {
+            if (currentPageIdToDelete) {
+                pagesData = pagesData.filter(p => p.id !== currentPageIdToDelete);
+                saveData();
+                
+                // If deleted active page, switch to another one
+                if (activePageId === currentPageIdToDelete) {
+                    activePageId = pagesData.length > 0 ? pagesData[0].id : null;
+                }
+                
+                renderUI();
+                if (activePageId) switchTab(activePageId);
+                
+                updateAddButtonState();
+                showToast("Page deleted");
+            }
+            closeDeleteModal();
+        }
+
+        function copyScript(pageId) {
+            const textarea = document.getElementById(`script-${pageId}`);
+            if(!textarea || !textarea.value) {
+                showToast("Nothing to copy!", "error");
+                return;
+            }
+            
+            textarea.select();
+            
+            try {
+                // Fallback method for iFrames usually
+                document.execCommand('copy');
+                window.getSelection().removeAllRanges(); // Deselect
+                showToast("Script copied to clipboard!");
+            } catch (err) {
+                console.error('Fallback: Oops, unable to copy', err);
+                showToast("Failed to copy. Try selecting manually.", "error");
+            }
+        }
+
+        function showToast(message, type = "success") {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toastMessage');
+            const icon = toast.querySelector('i');
+            
+            msgEl.textContent = message;
+            
+            if (type === "error") {
+                icon.className = "fa-solid fa-circle-exclamation text-red-400";
+            } else {
+                icon.className = "fa-solid fa-check-circle text-green-400";
+            }
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, 
+                tag => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    "'": '&#39;',
+                    '"': '&quot;'
+                }[tag])
+            );
+        }
+
+        function exportData() {
+            if(pagesData.length === 0) {
+                showToast("No data to export", "error");
+                return;
+            }
+            
+            const dataStr = JSON.stringify(pagesData, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const exportFileDefaultName = `insta-automation-backup-${new Date().toISOString().split('T')[0]}.json`;
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+            
+            showToast("Data exported successfully!");
+        }
+
+        function importDataClick() {
+            document.getElementById('importFile').click();
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+                    
+                    if(Array.isArray(importedData)) {
+                        // Validate basic structure
+                        const isValid = importedData.every(item => item.id && item.name !== undefined);
+                        
+                        if(isValid) {
+                            // Take up to MAX_PAGES
+                            pagesData = importedData.slice(0, MAX_PAGES);
+                            saveData();
+                            renderUI();
+                            if(pagesData.length > 0) switchTab(pagesData[0].id);
+                            updateAddButtonState();
+                            showToast("Data imported successfully!");
+                        } else {
+                            showToast("Invalid backup file format", "error");
+                        }
+                    } else {
+                        showToast("Invalid backup file format", "error");
+                    }
+                } catch (error) {
+                    console.error("Import error", error);
+                    showToast("Error reading file", "error");
+                }
+            };
+            reader.readAsText(file);
+            // Reset input so the same file can be selected again if needed
+            event.target.value = '';
+        }
+
+        // Initialize on load
+        window.onload = init;
+
+    </script>
+</body>
+</html>
